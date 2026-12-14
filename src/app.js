@@ -6,6 +6,7 @@ import appConstant from "./core/constants/appConstants.js";
 
 // Routes
 import authRoutes from "./modules/auth/routes/auth.routes.js";
+import spaceRoutes from "./modules/space/routes/space.routes.js";
 
 // Middlewares
 import notFoundMiddleware from "./middlewares/notFound.middleware.js";
@@ -42,6 +43,11 @@ app.get("/health", (req, res) => {
 app.use(
     `${appConstant.API_PREFIX}/auth`,
     authRoutes
+);
+
+app.use(
+    `${appConstant.API_PREFIX}/spaces`,
+    spaceRoutes
 );
 
 // Handle unknown routes

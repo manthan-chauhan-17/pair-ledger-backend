@@ -3,13 +3,15 @@ import express from "express";
 import {
     register,
     login,
+    refresh,
     logout,
     getMe
 } from "../controllers/auth.controller.js";
 
 import {
     registerSchema,
-    loginSchema
+    loginSchema,
+    refreshTokenSchema,
 } from "../validations/auth.validation.js";
 
 import { validate } from "../../../middlewares/validate.middleware.js";
@@ -32,8 +34,11 @@ router.post(
 router.post(
     "/logout",
     authenticate,
+    validate(refreshTokenSchema),
     logout
 );
+
+router.post('/refresh', validate(refreshTokenSchema), refresh);
 
 router.get(
     "/me",

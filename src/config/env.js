@@ -17,7 +17,8 @@ const env = {
     MONGO_URI: process.env.MONGO_URI,
 
     JWT_SECRET: process.env.JWT_SECRET,
-    JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",
+    JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || "15m",
+    REFRESH_TOKEN_EXPIRES_DAYS: Number(process.env.REFRESH_TOKEN_EXPIRES_DAYS) || 30,
 
     BCRYPT_SALT_ROUNDS: Number(process.env.BCRYPT_SALT_ROUNDS) || 12,
 

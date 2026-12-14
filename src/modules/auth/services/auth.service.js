@@ -19,7 +19,31 @@ import {
     userResponseDTO,
     authResponseDTO
 } from "../dtos/auth.dtos.js";
+import crypto from "crypto";
+import env from "../../../config/env.js";
 
+
+const hashToken = (token) =>
+    crypto.createHash("sha256").update(token).digest("hex");
+
+const issueTokens = async (user) => {
+    const accessToken = generateAccessToken({
+        sub: user._id.toString(),
+        role: user.role
+    });
+
+    const refreshToken = crypto.randomBytes(64).toString("hex");
+
+    await authRepository.createRefreshToken({
+        user: user._id,
+        tokenHash: hashToken(refreshToken),
+        expiresAt: new Date(
+            Date.now() + env.REFRESH_TOKEN_EXPIRES_DAYS * 24 * 60 * 60 * 1000
+        )
+    });
+
+    return { accessToken, refreshToken };
+};
 
 // REGISTER
 export const registerUser = async (userData) => {
@@ -44,12 +68,13 @@ export const registerUser = async (userData) => {
         password: hashedPassword
     });
 
-    const accessToken = generateAccessToken({
-        sub: user._id.toString(),
-        role: user.role
-    });
+    // const accessToken = generateAccessToken({
+    //     sub: user._id.toString(),
+    //     role: user.role
+    // });
+    const { accessToken, refreshToken } = await issueTokens(user);
 
-    return authResponseDTO(user, accessToken);
+    return authResponseDTO(user, accessToken, refreshToken);
 };
 
 
@@ -87,12 +112,51 @@ export const loginUser = async ({ email, password }) => {
         );
     }
 
-    const accessToken = generateAccessToken({
-        sub: user._id.toString(),
-        role: user.role
-    });
+    const { accessToken, refreshToken } = await issueTokens(user);
 
-    return authResponseDTO(user, accessToken);
+    return authResponseDTO(user, accessToken, refreshToken);
+};
+
+// REFRESH
+export const refreshSession = async (refreshToken) => {
+    const tokenHash = hashToken(refreshToken);
+
+    const oldToken = await authRepository.revokeActiveRefreshToken(tokenHash);
+
+    if (!oldToken) {
+        // Reuse detection: token existed but was already revoked -> possible theft
+        const existing = await authRepository.findRefreshTokenByHash(tokenHash);
+        if (existing && existing.revokedAt) {
+            await authRepository.revokeAllUserRefreshTokens(existing.user);
+        }
+
+        throw new ApiError(
+            401,
+            "Invalid or expired refresh token",
+            errorCodes.TOKEN_INVALID
+        );
+    }
+
+    const user = await authRepository.findById(oldToken.user);
+
+    if (!user || !user.isActive) {
+        throw new ApiError(
+            401,
+            "Invalid or expired refresh token",
+            errorCodes.TOKEN_INVALID
+        );
+    }
+
+    const tokens = await issueTokens(user);
+
+    return authResponseDTO(user, tokens.accessToken, tokens.refreshToken);
+};
+
+// LOGOUT
+export const logoutUser = async (refreshToken) => {
+    if (refreshToken) {
+        await authRepository.revokeActiveRefreshToken(hashToken(refreshToken));
+    }
 };
 
 

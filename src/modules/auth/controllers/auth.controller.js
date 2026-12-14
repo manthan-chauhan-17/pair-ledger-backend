@@ -69,16 +69,32 @@ export const getMe = async (req, res, next) => {
 };
 
 
-// LOGOUT
-export const logout = async (req, res) => {
-
-    return res
-        .status(appConstant.HTTP_STATUS.OK)
-        .json(
-            new ApiResponse(
-                200,
-                "Logout successful. Please remove your access token.",
-                null
-            )
+// REFRESH
+export const refresh = async (req, res, next) => {
+    try {
+        const result = await authService.refreshSession(
+            req.body.refreshToken
         );
+
+        return res
+            .status(appConstant.HTTP_STATUS.OK)
+            .json(new ApiResponse(200, "Token refreshed successfully", result));
+
+    } catch (error) {
+        next(error);
+    }
+};
+
+// LOGOUT
+export const logout = async (req, res, next) => {
+    try {
+        await authService.logoutUser(req.body.refreshToken);
+
+        return res
+            .status(appConstant.HTTP_STATUS.OK)
+            .json(new ApiResponse(200, "Logout successful", null));
+
+    } catch (error) {
+        next(error);
+    }
 };
